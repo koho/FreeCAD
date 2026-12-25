@@ -418,7 +418,7 @@ class Extension(object):
         elif sub.isClosed():
             Path.Log.debug("Extending multi-edge closed wire")
             subFace = Part.Face(sub)
-            featFace = Part.Face(feature.Wires[0])
+            featFace = Part.Face(feature.OuterWire)
             isOutside = True
             if not Path.Geom.isRoughly(featFace.Area, subFace.Area):
                 length = -1.0 * length
