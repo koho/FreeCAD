@@ -300,11 +300,21 @@ class ObjectOp(PathOp.ObjectOp):
             # Rest machining
             if getattr(obj, "UseRestMachining", False):
                 restSections = []
+                toolDiameter = self.tool.Diameter.getValueAs("mm")
+                pad = toolDiameter / 2.0 + abs(getattr(obj, "ExtraOffset", FreeCAD.Units.Quantity(0)).Value)
                 for section in sections:
-                    bbox = section.getShape().BoundBox
+                    bb = section.getShape().BoundBox
+                    bbox = FreeCAD.BoundBox(
+                        bb.XMin - pad,
+                        bb.YMin - pad,
+                        bb.ZMin,
+                        bb.XMax + pad,
+                        bb.YMax + pad,
+                        bb.ZMax,
+                    )
                     sectionClearedAreas = PathOpUtil.getClearedAreas(obj, bbox)
                     restSection = section.getRestArea(
-                        sectionClearedAreas, self.tool.Diameter.getValueAs("mm")
+                        sectionClearedAreas, toolDiameter
                     )
                     if restSection is not None:
                         restSections.append(restSection)
