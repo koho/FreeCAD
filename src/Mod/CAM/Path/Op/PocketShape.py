@@ -65,7 +65,10 @@ class ObjectPocket(PathPocketBase.ObjectPocket):
         outer_face.translate(FreeCAD.Vector(0, 0, translate_dist))
         new_face = outer_face.cut(solids)
         new_face.translate(FreeCAD.Vector(0, 0, -translate_dist))
-
+        if len(new_face.Faces) > 1:
+            candidate_faces = [face for face in new_face.Faces if face.BoundBox.isValid()]
+            if candidate_faces:
+                new_face = max(candidate_faces, key=lambda face: face.BoundBox.DiagonalLength)
         return new_face
 
     def initPocketOp(self, obj):
