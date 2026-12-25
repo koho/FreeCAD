@@ -93,6 +93,34 @@ class ObjectDressup:
         )
         obj.addProperty(
             "App::PropertyBool",
+            "TrackClearedDepth",
+            "StartDepth",
+            QT_TRANSLATE_NOOP(
+                "App::Property",
+                "Track previously machined XY regions with a 2.5D Z-Map so plunges into"
+                " already-cleared regions skip air-ramping while untouched regions ramp safely",
+            ),
+        )
+        obj.addProperty(
+            "App::PropertyDistance",
+            "RampClearance",
+            "StartDepth",
+            QT_TRANSLATE_NOOP(
+                "App::Property",
+                "Safety clearance above the cleared surface before engaging the ramp",
+            ),
+        )
+        obj.addProperty(
+            "App::PropertyBool",
+            "RapidToRamp",
+            "StartDepth",
+            QT_TRANSLATE_NOOP(
+                "App::Property",
+                "Use rapid (G0) for the cleared vertical approach above ramp start Z",
+            ),
+        )
+        obj.addProperty(
+            "App::PropertyBool",
             "RampVertical",
             "Path",
             QT_TRANSLATE_NOOP("App::Property", "Calculate ramp angle from vertical plane"),
@@ -150,7 +178,7 @@ class ObjectDressup:
         return None
 
     def onChanged(self, obj, prop):
-        if prop == "UseStartDepth" and not obj.Document.Restoring:
+        if prop in ("UseStartDepth", "TrackClearedDepth") and not obj.Document.Restoring:
             self.setEditorProperties(obj)
         if prop == "Path" and obj.ViewObject:
             obj.ViewObject.signalChangeIcon()
@@ -158,6 +186,11 @@ class ObjectDressup:
     def setEditorProperties(self, obj):
         mode = 0 if obj.UseStartDepth else 2
         obj.setEditorMode("DressupStartDepth", mode)
+        zmap_mode = 0 if getattr(obj, "TrackClearedDepth", False) else 2
+        if hasattr(obj, "RampClearance"):
+            obj.setEditorMode("RampClearance", zmap_mode)
+        if hasattr(obj, "RapidToRamp"):
+            obj.setEditorMode("RapidToRamp", 0 if (obj.UseStartDepth or zmap_mode == 0) else 2)
         obj.setEditorMode("RampVertical", 2)
 
     def onDocumentRestored(self, obj):
@@ -185,7 +218,43 @@ class ObjectDressup:
             )
             obj.RampVertical = True
 
-        # update enumeration
+        if not hasattr(obj, "TrackClearedDepth"):
+            obj.addProperty(
+                "App::PropertyBool",
+                "TrackClearedDepth",
+                "StartDepth",
+                QT_TRANSLATE_NOOP(
+                    "App::Property",
+                    "Track previously machined XY regions with a 2.5D Z-Map so plunges into"
+                    " already-cleared regions skip air-ramping while untouched regions ramp safely",
+                ),
+            )
+            obj.TrackClearedDepth = False
+
+        if not hasattr(obj, "RampClearance"):
+            obj.addProperty(
+                "App::PropertyDistance",
+                "RampClearance",
+                "StartDepth",
+                QT_TRANSLATE_NOOP(
+                    "App::Property",
+                    "Safety clearance above the cleared surface before engaging the ramp",
+                ),
+            )
+            obj.RampClearance = 0.5
+
+        if not hasattr(obj, "RapidToRamp"):
+            obj.addProperty(
+                "App::PropertyBool",
+                "RapidToRamp",
+                "StartDepth",
+                QT_TRANSLATE_NOOP(
+                    "App::Property",
+                    "Use rapid (G0) for the cleared vertical approach above ramp start Z",
+                ),
+            )
+            obj.RapidToRamp = False
+
         for n in self.propertyEnumerations():
             if n[0] == "Method":
                 setattr(obj, n[0], n[1])
@@ -208,6 +277,10 @@ class ObjectDressup:
         baseOp = PathDressup.baseOp(obj.Base)
         if hasattr(baseOp, "StartDepth"):
             obj.setExpression("DressupStartDepth", f"{baseOp.Name}.StartDepth")
+        obj.TrackClearedDepth = True
+        obj.RampClearance = 0.5
+        obj.RapidToRamp = False
+        self.setEditorProperties(obj)
 
     def execute(self, obj):
         if not obj.Base:
@@ -239,6 +312,11 @@ class ObjectDressup:
             "angle_rad": math.pi / 2 - angle_rad if obj.RampVertical else angle_rad,
             "tc": PathDressup.toolController(obj.Base),
             "ignoreAbove": obj.DressupStartDepth.Value if obj.UseStartDepth else None,
+            "useZMap": bool(getattr(obj, "TrackClearedDepth", False)),
+            "rampClearance": getattr(obj, "RampClearance", 0.5).Value
+            if hasattr(obj, "RampClearance")
+            else 0.5,
+            "rapidToRamp": bool(getattr(obj, "RapidToRamp", False)),
         }
 
         obj.Path = Path.Path(RampEntry(**args).generate())
