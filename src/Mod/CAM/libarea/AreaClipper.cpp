@@ -381,6 +381,12 @@ void CArea::NaiveOffset(double offset)
             // Check the angle of the tangents. If not (anti-)parallel, it is easy to choose if the
             // round join belongs to the positive side or the negative side.
             const double cross = enterDirX * exitDirY - enterDirY * exitDirX;
+            const double dot = enterDirX * exitDirX + enterDirY * exitDirY;
+            constexpr double sinTol = 2e-3;  // ~0.11 deg
+            const double maxGap = std::min(sinTol * offset, 0.01);
+            if (dot > 0 && std::abs(cross) < maxGap * offset) {
+                return;
+            }
             if (cross > 0) {
                 joinType = 1;
             }
@@ -392,7 +398,6 @@ void CArea::NaiveOffset(double offset)
                 // In principle parallel tangents should already be filtered out by the check at the
                 // top for skipping joins, but I'm not so confident in the numerics that it isn't
                 // worth checking.
-                const double dot = enterDirX * exitDirX + enterDirY * exitDirY;
                 if (dot > 0) {
                     // Parallel --> the ends of the previous/current offset segments already align,
                     // no join required
